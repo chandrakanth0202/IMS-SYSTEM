@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Incident Dashboard</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        .incident { border: 1px solid #ccc; padding: 10px; margin: 10px; cursor: pointer; }
+        .high { background-color: #ffcccc; }
+        .medium { background-color: #fff3cd; }
+        .low { background-color: #d4edda; }
+    </style>
+</head>
+
+<body>
+
+<h2>🚨 Incident Dashboard</h2>
+
+<button onclick="loadIncidents()">Refresh Incidents</button>
+
+<div id="incidents"></div>
+
+<hr>
+
+<h3>📄 Incident Details</h3>
+<div id="details"></div>
+
+<hr>
+
+<h3>🧠 Submit RCA</h3>
+
+<form onsubmit="submitRCA(event)">
+    <input id="work_id" placeholder="Work Item ID" required /><br><br>
+
+    <label>Start Time:</label><br>
+    <input type="datetime-local" id="start_time"><br><br>
+
+    <label>End Time:</label><br>
+    <input type="datetime-local" id="end_time"><br><br>
+
+    <label>Root Cause Category:</label><br>
+    <select id="root_cause">
+        <option>Infrastructure</option>
+        <option>Network</option>
+        <option>Code Bug</option>
+    </select><br><br>
+
+    <label>Fix Applied:</label><br>
+    <textarea id="fix"></textarea><br><br>
+
+    <label>Prevention:</label><br>
+    <textarea id="prevention"></textarea><br><br>
+
+    <button type="submit">Submit RCA</button>
+</form>
+
+<script>
+
+// 🔥 Load incidents (Live Feed)
+async function loadIncidents() {
+    const res = await fetch("http://127.0.0.1:8000/incidents");
+    const data = await res.json();
+
+    const container = document.getElementById("incidents");
+    container.innerHTML = "";
+
+    data.sort((a, b) => b.severity.localeCompare(a.severity));
+
+    data.forEach(item => {
+        const div = document.createElement("div");
+
+        let cls = "incident";
+        if (item.severity === "P1") cls += " high";
+        else if (item.severity === "P2") cls += " medium";
+        else cls += " low";
+
+        div.className = cls;
+        div.innerHTML = `
+            <b>ID:</b> ${item.id} <br>
+            <b>Component:</b> ${item.component} <br>
+            <b>Status:</b> ${item.status} <br>
+            <b>Severity:</b> ${item.severity}
+        `;
+
+        div.onclick = () => loadDetails(item.id);
+        container.appendChild(div);
+    });
+}
+
+
+// 📄 Incident Detail
+async function loadDetails(id) {
+    const res = await fetch("http://127.0.0.1:8000/incidents");
+    const data = await res.json();
+
+    const item = data.find(i => i.id === id);
+
+    document.getElementById("details").innerHTML = `
+        <b>ID:</b> ${item.id}<br>
+        <b>Status:</b> ${item.status}<br>
+        <b>Component:</b> ${item.component}<br>
+        <b>Severity:</b> ${item.severity}
+    `;
+
+    document.getElementById("work_id").value = id;
+}
+
+
+// 🧠 Submit RCA
+async function submitRCA(e) {
+    e.preventDefault();
+
+    const id = document.getElementById("work_id").value;
+
+    const payload = {
+        root_cause: document.getElementById("root_cause").value,
+        fix: document.getElementById("fix").value,
+        prevention: document.getElementById("prevention").value
+    };
+
+    const res = await fetch(`http://127.0.0.1:8000/rca/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    alert("RCA Submitted: " + JSON.stringify(data));
+
+    loadIncidents();
+}
+
+</script>
+
+</body>
+</html>
